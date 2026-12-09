@@ -5,8 +5,9 @@ const integer = new Intl.NumberFormat("zh-HK", { maximumFractionDigits: 0 });
 const dateTime = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 const dateOnly = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit" });
 const BENCHMARK_EXCLUSIONS = new Set(["UCETuQf4lzTrfevoHdSGo8Ew", "UCUzyRc77mAKkzrHFjDsEEVA"]);
-const BENCHMARK_ACTIVITY_DAYS = 14;
-const BENCHMARK_MIN_UPDATES = 3;
+const BENCHMARK_ACTIVITY_DAYS = 7;
+const BENCHMARK_MIN_UPDATES = 2;
+const BENCHMARK_MAX_UPDATES = 10;
 let data = { channels: [], catalog: [], benchmarks: [], benchmarkCatalog: [], generatedAt: null, benchmarkLoaded: false };
 let benchmarkLoadPromise = null;
 const state = { workspace: "owned", subscriberPeriod: "all", viewsPeriod: "30", trendPeriod: "30", trendMetric: "views", trendChannels: new Set(), trendAllMode: true, trendRangeStart: null, trendRangeEnd: null, trendRangeOpen: false, breakdownMode: "bar", videoPeriod: "7", videoSort: "desc", videoChannels: new Set(), subscriberGrowthPeriod: "all", subscriberGrowthChannels: new Set(), subscriberGrowthAllMode: true, insightPeriod: "7", insightChannels: new Set(), insightAllMode: true, lifecycleVideoId: null, benchmarkSubscriberPeriod: "all", benchmarkViewsPeriod: "30", benchmarkVideoPeriod: "7", benchmarkVideoSort: "desc", benchmarkVideoChannels: new Set(), benchmarkInsightPeriod: "7", benchmarkInsightChannels: new Set(), benchmarkInsightAllMode: true, benchmarkLifecycleVideoId: null, benchmarkSubscriberGrowthPeriod: "all", benchmarkSubscriberGrowthChannels: new Set(), benchmarkSubscriberGrowthAllMode: true, benchmarkTrendPeriod: "30", benchmarkTrendMetric: "views", benchmarkTrendChannels: new Set(), benchmarkTrendAllMode: true, benchmarkBreakdownMode: "bar" };
@@ -943,7 +944,7 @@ function renderBenchmarks() {
 async function ensureBenchmarks() {
   if (data.benchmarkLoaded) return;
   if (!benchmarkLoadPromise) {
-    benchmarkLoadPromise = fetch("data/benchmark-dashboard.json", { cache: "default" }).then(async (response) => {
+    benchmarkLoadPromise = fetch("data/benchmark-dashboard.json", { cache: "no-cache" }).then(async (response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const raw = await response.json();
       const benchmarks = normaliseGroup(raw.benchmarks || [], raw.benchmarkVideoCatalog || raw.benchmarkCatalog);
@@ -1104,7 +1105,10 @@ function activeBenchmarkGroup(channels, catalog, generatedAt) {
     const published = at(video.publishedAt);
     if (published >= start && published <= end) updates.set(video.channelId, (updates.get(video.channelId) || 0) + 1);
   });
-  const activeIds = new Set(channels.filter((channel) => !BENCHMARK_EXCLUSIONS.has(channel.id) && (updates.get(channel.id) || 0) >= BENCHMARK_MIN_UPDATES).map((channel) => channel.id));
+  const activeIds = new Set(channels.filter((channel) => {
+    const count = updates.get(channel.id) || 0;
+    return !BENCHMARK_EXCLUSIONS.has(channel.id) && count >= BENCHMARK_MIN_UPDATES && count <= BENCHMARK_MAX_UPDATES;
+  }).map((channel) => channel.id));
   return { channels: channels.filter((channel) => activeIds.has(channel.id)), catalog: catalog.filter((video) => activeIds.has(video.channelId)) };
 }
 

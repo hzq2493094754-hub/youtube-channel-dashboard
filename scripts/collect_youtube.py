@@ -33,8 +33,9 @@ MAX_AVATAR_BYTES = 450_000
 COMMENT_VIDEOS_PER_CHANNEL = 1
 COMMENT_MAX_RESULTS = 25
 COMMENT_REFRESH_INTERVAL = timedelta(hours=12)
-BENCHMARK_ACTIVITY_DAYS = 14
-BENCHMARK_MIN_UPDATES = 3
+BENCHMARK_ACTIVITY_DAYS = 7
+BENCHMARK_MIN_UPDATES = 2
+BENCHMARK_MAX_UPDATES = 10
 # 对标账号数量多，完整历史视频库会很快超过 GitHub 的单文件上限。看板
 # 的最长内容窗口为 90 天，因此仅保存这一窗口内的视频明细；频道级历史
 # 仍然会保留，用于订阅和频道总播放趋势。
@@ -406,8 +407,8 @@ def main() -> None:
     if not targets:
         raise RuntimeError("Add at least one channel URL to config/channels.json")
 
-    now = datetime.now(timezone.utc)
-    observed_at = iso_now()
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    observed_at = now.isoformat().replace("+00:00", "Z")
     previous = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else {}
     collector = previous.get("collector", {})
     owned_catalog_by_id = {row["id"]: row for row in previous.get("videoCatalog", []) if row.get("id")}
@@ -427,7 +428,10 @@ def main() -> None:
         channel["id"]: sum(1 for video in benchmark_catalog if video.get("channelId") == channel["id"] and (published_at := parse_datetime(video.get("publishedAt"))) and benchmark_cutoff <= published_at <= now)
         for channel in benchmarks
     }
-    active_benchmark_ids = {channel["id"] for channel in benchmarks if benchmark_updates.get(channel["id"], 0) >= BENCHMARK_MIN_UPDATES}
+    active_benchmark_ids = {
+        channel_id for channel_id, count in benchmark_updates.items()
+        if BENCHMARK_MIN_UPDATES <= count <= BENCHMARK_MAX_UPDATES
+    }
     benchmarks = [channel for channel in benchmarks if channel["id"] in active_benchmark_ids]
     # Embedded avatar data and old videos were the two largest contributors to
     # repository size. External YouTube avatar URLs remain available to the UI.
